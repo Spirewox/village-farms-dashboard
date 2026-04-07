@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Village Farms — Business Intelligence Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg:       #0f1117;
+      --surface:  #1a1d27;
+      --surface2: #22263a;
+      --border:   rgba(255,255,255,0.07);
+      --accent:   #4ade80;
+      --accent2:  #60a5fa;
+      --accent3:  #f59e0b;
+      --accent4:  #f87171;
+      --text:     #e2e8f0;
+      --muted:    #8892a4;
+      --gap:      12px;
+      --r:        10px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ─────────────────────────────── */
+    .header {
+      background: linear-gradient(135deg, #0e7037 0%, #155e3a 50%, #0f1117 100%);
+      padding: 12px 20px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .header-left h1 { font-size: 17px; font-weight: 700; letter-spacing: -.3px; }
+    .header-left p  { font-size: 12px; color: rgba(255,255,255,.6); margin-top: 1px; }
+    .badge {
+      font-size: 11px; font-weight: 600; padding: 4px 10px;
+      border-radius: 20px; background: rgba(74,222,128,.15);
+      color: var(--accent); border: 1px solid rgba(74,222,128,.3);
+      letter-spacing: .3px; text-transform: uppercase;
+    }
+
+    /* ── FILTERS ─────────────────────────────── */
+    .filter-bar {
+      display: flex; gap: 10px; padding: 8px 20px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; align-items: center;
+    }
+    .filter-bar label { font-size: 12px; color: var(--muted); margin-right: 4px; }
+    .filter-bar select {
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--text); border-radius: 6px; padding: 6px 10px;
+      font-size: 13px; cursor: pointer; outline: none;
+    }
+    .filter-bar select:hover { border-color: var(--accent2); }
+    .filter-sep { width: 1px; height: 24px; background: var(--border); }
+
+    /* ── MAIN GRID ────────────────────────────── */
+    .main { padding: var(--gap) 20px 20px; }
+
+    /* ── KPI CARDS ────────────────────────────── */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: var(--gap);
+      margin-bottom: var(--gap);
+    }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 12px 16px;
+      position: relative; overflow: hidden;
+    }
+    .kpi::before {
+      content: ''; position: absolute; top: 0; left: 0;
+      right: 0; height: 3px; border-radius: var(--r) var(--r) 0 0;
+    }
+    .kpi.green::before  { background: var(--accent); }
+    .kpi.blue::before   { background: var(--accent2); }
+    .kpi.amber::before  { background: var(--accent3); }
+    .kpi.red::before    { background: var(--accent4); }
+    .kpi.purple::before { background: #a78bfa; }
+
+    .kpi-label { font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .6px; color: var(--muted); margin-bottom: 6px; }
+    .kpi-value { font-size: 22px; font-weight: 800; line-height: 1; }
+    .kpi-sub   { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .kpi-badge { display: inline-block; font-size: 11px; font-weight: 600;
+      padding: 2px 7px; border-radius: 20px; margin-top: 6px; }
+    .kpi-badge.up   { background: rgba(74,222,128,.15); color: var(--accent); }
+    .kpi-badge.down { background: rgba(248,113,113,.15); color: var(--accent4); }
+    .kpi-badge.neu  { background: rgba(96,165,250,.15); color: var(--accent2); }
+
+    /* ── CHART ROWS ────────────────────────────── */
+    .row-3col { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: var(--gap); margin-bottom: var(--gap); }
+    .row-3eq  { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--gap); margin-bottom: var(--gap); }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 14px 16px;
+    }
+    .card-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .5px; color: var(--muted); margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .card-title span.tag {
+      font-size: 10px; font-weight: 600; padding: 2px 8px;
+      border-radius: 20px; background: var(--surface2); color: var(--muted);
+      text-transform: uppercase; letter-spacing: .4px;
+    }
+    canvas { display: block; width: 100% !important; }
+
+    /* ── TABLE ─────────────────────────────────── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th {
+      text-align: left; padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted); font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .5px;
+      white-space: nowrap; cursor: pointer; user-select: none;
+    }
+    thead th:hover { color: var(--text); }
+    tbody td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,.04); }
+    tbody tr:hover td { background: var(--surface2); }
+    tbody tr:last-child td { border-bottom: none; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 20px;
+      font-size: 11px; font-weight: 600;
+    }
+    .pill.fish    { background: rgba(96,165,250,.15); color: #93c5fd; }
+    .pill.chicken { background: rgba(251,191,36,.15);  color: #fcd34d; }
+    .pill.turkey  { background: rgba(167,139,250,.15); color: #c4b5fd; }
+    .pill.beef    { background: rgba(248,113,113,.15); color: #fca5a5; }
+    .pill.other   { background: rgba(148,163,184,.15); color: #94a3b8; }
+
+    /* ── PROGRESS BARS ─────────────────────────── */
+    .prog-list { display: flex; flex-direction: column; gap: 12px; }
+    .prog-item { display: flex; flex-direction: column; gap: 5px; }
+    .prog-header { display: flex; justify-content: space-between; font-size: 13px; }
+    .prog-label { font-weight: 500; }
+    .prog-val { color: var(--muted); font-size: 12px; }
+    .prog-bar-bg { height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+    .prog-bar { height: 100%; border-radius: 99px; transition: width .6s ease; }
+
+    /* ── FOOTER ────────────────────────────────── */
+    .footer {
+      padding: 10px 20px; border-top: 1px solid var(--border);
+      font-size: 12px; color: var(--muted);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+
+    @media (max-width: 1100px) {
+      .kpi-row { grid-template-columns: repeat(3, 1fr); }
+      .row2, .row3 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 700px) {
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .row4 { grid-template-columns: 1fr; }
+      .header, .filter-bar, .main { padding-left: 16px; padding-right: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-left">
+    <h1>🌾 Village Farms — Cold Room &amp; Kitchen</h1>
+    <p>Business Intelligence Dashboard &nbsp;·&nbsp; Jan – Nov 2025</p>
+  </div>
+  <span class="badge">Live Report</span>
+</header>
+
+<!-- FILTER BAR -->
+<div class="filter-bar">
+  <label>Period</label>
+  <select id="f-period" onchange="applyFilter()">
+    <option value="all">All Months (Jan–Nov)</option>
+    <option value="h2">H2 (Jul–Nov)</option>
+    <option value="q3">Q3 (Jul–Sep)</option>
+    <option value="q4">Q4 (Oct–Nov)</option>
+  </select>
+  <div class="filter-sep"></div>
+  <label>Category</label>
+  <select id="f-cat" onchange="applyFilter()">
+    <option value="all">All Categories</option>
+    <option value="Fish">Fish</option>
+    <option value="Chicken">Chicken</option>
+    <option value="Turkey">Turkey</option>
+    <option value="Beef">Beef</option>
+    <option value="Oil">Oil &amp; Grain</option>
+  </select>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- KPI ROW -->
+  <div class="kpi-row">
+    <div class="kpi green">
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value" id="kpi-rev">₦41.6M</div>
+      <div class="kpi-sub">Cold Room Business</div>
+      <span class="kpi-badge up" id="kpi-rev-badge">▲ Cold Room</span>
+    </div>
+    <div class="kpi blue">
+      <div class="kpi-label">Gross Profit</div>
+      <div class="kpi-value" id="kpi-gp">₦18.3M</div>
+      <div class="kpi-sub">After COGS</div>
+      <span class="kpi-badge up" id="kpi-gp-badge">44.1% margin</span>
+    </div>
+    <div class="kpi amber">
+      <div class="kpi-label">Operating Expenses</div>
+      <div class="kpi-value" id="kpi-opex">₦10.7M</div>
+      <div class="kpi-sub">Salaries, Utilities &amp; more</div>
+      <span class="kpi-badge neu">Tracked Items</span>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-label">Net Profit (Est.)</div>
+      <div class="kpi-value" id="kpi-np">₦7.7M</div>
+      <div class="kpi-sub">Before tax &amp; rent</div>
+      <span class="kpi-badge up">18.5% net margin</span>
+    </div>
+    <div class="kpi purple">
+      <div class="kpi-label">FudFarmer Sales</div>
+      <div class="kpi-value" id="kpi-ff">₦28.4M</div>
+      <div class="kpi-sub">Direct platform sales</div>
+      <span class="kpi-badge up">Alade Location</span>
+    </div>
+  </div>
+
+  <!-- ROW 2 : Trend (wide) + Category + P&L -->
+  <div class="row-3col">
+    <div class="card">
+      <div class="card-title">Monthly Revenue Trend <span class="tag" id="trend-tag">Jan–Nov</span></div>
+      <div style="position:relative;height:160px"><canvas id="trendChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Sales by Category</div>
+      <div style="position:relative;height:160px"><canvas id="catChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">P&amp;L Summary</div>
+      <div style="position:relative;height:160px"><canvas id="plChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ROW 3 : Top Products + Expense + Location -->
+  <div class="row-3eq">
+    <div class="card">
+      <div class="card-title">Top Products <span class="tag" id="prod-tag">All</span></div>
+      <div style="position:relative;height:200px"><canvas id="prodChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Expense Breakdown</div>
+      <div style="position:relative;height:200px"><canvas id="expChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Alade vs Asherifa</div>
+      <div style="position:relative;height:200px"><canvas id="locChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ROW 4 : Product table (compact, scrollable) -->
+  <div class="card" style="margin-bottom:var(--gap)">
+    <div class="card-title">Top Products <span class="tag" id="tbl-tag">Click headers to sort</span></div>
+    <div class="table-wrap">
+      <table id="prodTable">
+        <thead>
+          <tr>
+            <th onclick="sortTable(0)">#</th>
+            <th onclick="sortTable(1)">Product</th>
+            <th onclick="sortTable(2)">Category</th>
+            <th onclick="sortTable(3)">Revenue (₦)</th>
+            <th onclick="sortTable(4)">% of Total</th>
+          </tr>
+        </thead>
+        <tbody id="tbl-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<footer class="footer">
+  <span>Village Farms Cold Room &amp; Kitchen Business &nbsp;·&nbsp; Report Period: Jan–Nov 2025</span>
+  <span>Currency: Nigerian Naira (₦) &nbsp;·&nbsp; Source: QuickBooks &amp; FudFarmer POS</span>
+</footer>
+
+<script>
+/* ═══════════════════════════════════════════════════
+   DATA  (extracted from Excel)
+════════════════════════════════════════════════════ */
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov'];
+
+// Monthly FudFarmer sales (Alade)
+const MONTHLY_ALADE = [8500,87200,134000,436000,433450,1139150,4202950,4754706,5239154,6091534,5884539];
+
+// Monthly FudFarmer sales (Asherifa)
+const MONTHLY_ASH   = [14200,9000,18600,18350,4950,16500,58000,27950,21000,17050,40750];
+
+// Category sales (Alade FudFarmer)
+const CATEGORIES = {
+  Fish:    12537730,
+  Chicken: 6437928,
+  Turkey:  4960211,
+  Beef:    3583209,
+  Oil:     347500,
+  Grain:   306250,
+  'Dry Fish': 156500,
+  Other:   82855,
+};
+
+// Top products
+const PRODUCTS = [
+  { name:'Turkey Wings Big', cat:'Turkey',  rev:3594683 },
+  { name:'Panla',            cat:'Fish',    rev:3548436 },
+  { name:'Mullet',           cat:'Fish',    rev:3454382 },
+  { name:'Cow Beef',         cat:'Beef',    rev:1532310 },
+  { name:'Titus',            cat:'Fish',    rev:1501139 },
+  { name:'Chicken Orobo',    cat:'Chicken', rev:1193163 },
+  { name:'Cut 4 Chicken',    cat:'Chicken', rev:1184640 },
+  { name:'Kote',             cat:'Fish',    rev:1106982 },
+  { name:'Turkey Blanket',   cat:'Turkey',  rev:941190  },
+  { name:'Shawa',            cat:'Fish',    rev:760088  },
+  { name:'Goat Meat',        cat:'Beef',    rev:725500  },
+  { name:'Whole Chicken',    cat:'Chicken', rev:710115  },
+  { name:'Hake',             cat:'Fish',    rev:624265  },
+  { name:'Chicken Cut 4',    cat:'Chicken', rev:497810  },
+  { name:'Soft Chicken',     cat:'Chicken', rev:476740  },
+];
+
+// P&L data (all ₦)
+const PL = {
+  revenue:   41568401,
+  cogs:      23237772,
+  grossProfit: 18330629,
+  // Opex items
+  salaries:  3288187,
+  selling:   2145150,
+  utilities: 1655820,
+  repairs:   786500,
+  license:   567650,
+  transport: 459950,
+  uniform:   481450,
+  marketing: 362000,
+  internet:  207600,
+  security:  183000,
+  commission:161387,
+  service:   135000,
+  delivery:  124000,
+  printing:  98000,
+  medical:   5000,
+  dues:      8500,
+};
+const OPEX = PL.salaries+PL.selling+PL.utilities+PL.repairs+PL.license+PL.transport+
+             PL.uniform+PL.marketing+PL.internet+PL.security+PL.commission+
+             PL.service+PL.delivery+PL.printing+PL.medical+PL.dues;
+const NET  = PL.grossProfit - OPEX;
+
+/* ═══════════════════════════════════════════════════
+   CHART DEFAULTS
+════════════════════════════════════════════════════ */
+Chart.defaults.color = '#8892a4';
+Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+
+const C = ['#4ade80','#60a5fa','#f59e0b','#f87171','#a78bfa','#34d399','#fb923c','#e879f9','#38bdf8','#facc15'];
+
+function fmt(v, short=false) {
+  if (short) {
+    if (v>=1e6) return '₦'+(v/1e6).toFixed(1)+'M';
+    if (v>=1e3) return '₦'+(v/1e3).toFixed(0)+'K';
+    return '₦'+v.toFixed(0);
+  }
+  return '₦' + v.toLocaleString('en-NG', {maximumFractionDigits:0});
+}
+
+/* ═══════════════════════════════════════════════════
+   FILTER STATE
+════════════════════════════════════════════════════ */
+let fPeriod = 'all', fCat = 'all';
+const PERIOD_RANGES = { all:[0,11], h2:[6,11], q3:[6,9], q4:[9,11] };
+
+function getPeriodIdxs() {
+  const r = PERIOD_RANGES[fPeriod];
+  const idxs = [];
+  for(let i=r[0]; i<r[1]; i++) idxs.push(i);
+  return idxs;
+}
+
+/* ═══════════════════════════════════════════════════
+   TREND CHART
+════════════════════════════════════════════════════ */
+const trendCtx = document.getElementById('trendChart').getContext('2d');
+const trendChart = new Chart(trendCtx, {
+  type:'line',
+  data:{
+    labels: MONTHS,
+    datasets:[{
+      label:'Alade FudFarmer',
+      data: MONTHLY_ALADE,
+      borderColor: '#4ade80',
+      backgroundColor: 'rgba(74,222,128,0.08)',
+      borderWidth:2.5, fill:true, tension:0.4, pointRadius:4, pointHoverRadius:7,
+      pointBackgroundColor:'#4ade80',
+    },{
+      label:'Asherifa FudFarmer',
+      data: MONTHLY_ASH,
+      borderColor: '#60a5fa',
+      backgroundColor: 'rgba(96,165,250,0.05)',
+      borderWidth:2, fill:true, tension:0.4, pointRadius:3, pointHoverRadius:6,
+      pointBackgroundColor:'#60a5fa',
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    interaction:{ mode:'index', intersect:false },
+    plugins:{
+      legend:{ position:'top', labels:{ usePointStyle:true, padding:10, color:'#8892a4', font:{size:11} } },
+      tooltip:{ callbacks:{ label: c => ` ${c.dataset.label}: ${fmt(c.parsed.y)}` } }
+    },
+    scales:{
+      x:{ grid:{ color:'rgba(255,255,255,0.04)' }, ticks:{ color:'#8892a4' } },
+      y:{ beginAtZero:true, grid:{ color:'rgba(255,255,255,0.04)' }, ticks:{
+        color:'#8892a4', callback: v => fmt(v,true)
+      }}
+    }
+  }
+});
+
+/* ═══════════════════════════════════════════════════
+   CATEGORY DOUGHNUT
+════════════════════════════════════════════════════ */
+const catKeys  = Object.keys(CATEGORIES);
+const catVals  = Object.values(CATEGORIES);
+const catCtx   = document.getElementById('catChart').getContext('2d');
+const catChart = new Chart(catCtx, {
+  type:'doughnut',
+  data:{
+    labels: catKeys,
+    datasets:[{ data: catVals, backgroundColor: C.map(c=>c+'cc'),
+      borderColor:'#1a1d27', borderWidth:3 }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false, cutout:'62%',
+    plugins:{
+      legend:{ position:'right', labels:{ usePointStyle:true, padding:12, color:'#8892a4', font:{size:12} } },
+      tooltip:{ callbacks:{ label: c=>{
+        const tot = c.dataset.data.reduce((a,b)=>a+b,0);
+        return ` ${c.label}: ${fmt(c.parsed)} (${((c.parsed/tot)*100).toFixed(1)}%)`;
+      }}}
+    }
+  }
+});
+
+/* ═══════════════════════════════════════════════════
+   TOP PRODUCTS BAR
+════════════════════════════════════════════════════ */
+const CAT_COLORS = { Fish:'#60a5fa', Chicken:'#fcd34d', Turkey:'#c4b5fd', Beef:'#fca5a5', Beef2:'#f87171', Other:'#94a3b8' };
+function catColor(c){ return CAT_COLORS[c]||CAT_COLORS.Other; }
+
+const top10 = PRODUCTS.slice(0,10);
+const prodCtx   = document.getElementById('prodChart').getContext('2d');
+const prodChart = new Chart(prodCtx, {
+  type:'bar',
+  data:{
+    labels: top10.map(p=>p.name),
+    datasets:[{
+      label:'Revenue (₦)',
+      data: top10.map(p=>p.rev),
+      backgroundColor: top10.map(p=>catColor(p.cat)+'bb'),
+      borderColor:     top10.map(p=>catColor(p.cat)),
+      borderWidth:1, borderRadius:4,
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false, indexAxis:'y',
+    plugins:{
+      legend:{display:false},
+      tooltip:{ callbacks:{ label: c=>` Revenue: ${fmt(c.parsed.x)}` } }
+    },
+    scales:{
+      x:{ beginAtZero:true, grid:{ color:'rgba(255,255,255,0.04)' }, ticks:{ color:'#8892a4', callback:v=>fmt(v,true) } },
+      y:{ grid:{ display:false }, ticks:{ color:'#e2e8f0', font:{size:12} } }
+    }
+  }
+});
+
+/* ═══════════════════════════════════════════════════
+   P&L WATERFALL
+════════════════════════════════════════════════════ */
+const plLabels = ['Revenue','COGS','Gross Profit','OpEx','Net Profit'];
+const plData   = [PL.revenue, -PL.cogs, PL.grossProfit, -OPEX, NET];
+const plColors = ['#4ade80','#f87171','#60a5fa','#f87171','#4ade80'];
+const plCtx    = document.getElementById('plChart').getContext('2d');
+const plChart  = new Chart(plCtx, {
+  type:'bar',
+  data:{
+    labels: plLabels,
+    datasets:[{ label:'Amount (₦)',
+      data: plData.map(v=>Math.abs(v)),
+      backgroundColor: plColors.map(c=>c+'bb'),
+      borderColor: plColors, borderWidth:1.5, borderRadius:5,
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{display:false},
+      tooltip:{ callbacks:{ label: (c,i)=>{
+        const raw = plData[c.dataIndex];
+        return ` ${raw<0?'−':''}${fmt(Math.abs(raw))}`;
+      }}}
+    },
+    scales:{
+      x:{ grid:{display:false}, ticks:{color:'#e2e8f0'} },
+      y:{ beginAtZero:true, grid:{color:'rgba(255,255,255,0.04)'}, ticks:{color:'#8892a4', callback:v=>fmt(v,true)} }
+    }
+  }
+});
+
+/* ═══════════════════════════════════════════════════
+   EXPENSE BREAKDOWN DOUGHNUT
+════════════════════════════════════════════════════ */
+const EXP_LABELS = ['Salaries','Selling Exp','Utilities','Repairs','License','Transport','Uniform','Marketing','Security','Internet','Other'];
+const EXP_VALS   = [PL.salaries,PL.selling,PL.utilities,PL.repairs,PL.license,PL.transport,PL.uniform,PL.marketing,PL.security,PL.internet,
+  PL.commission+PL.service+PL.delivery+PL.printing+PL.medical+PL.dues];
+const expCtx    = document.getElementById('expChart').getContext('2d');
+const expChart  = new Chart(expCtx, {
+  type:'doughnut',
+  data:{
+    labels: EXP_LABELS,
+    datasets:[{ data: EXP_VALS, backgroundColor: C.map(c=>c+'cc'), borderColor:'#1a1d27', borderWidth:3 }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false, cutout:'55%',
+    plugins:{
+      legend:{ position:'right', labels:{ usePointStyle:true, padding:10, color:'#8892a4', font:{size:11} } },
+      tooltip:{ callbacks:{ label: c=>{
+        const tot = c.dataset.data.reduce((a,b)=>a+b,0);
+        return ` ${c.label}: ${fmt(c.parsed)} (${((c.parsed/tot)*100).toFixed(1)}%)`;
+      }}}
+    }
+  }
+});
+
+/* ═══════════════════════════════════════════════════
+   LOCATION COMPARISON
+════════════════════════════════════════════════════ */
+const locCtx  = document.getElementById('locChart').getContext('2d');
+const locChart = new Chart(locCtx, {
+  type:'bar',
+  data:{
+    labels: MONTHS,
+    datasets:[{
+      label:'Alade',
+      data: MONTHLY_ALADE,
+      backgroundColor:'rgba(74,222,128,0.65)',
+      borderColor:'#4ade80', borderWidth:1, borderRadius:3,
+    },{
+      label:'Asherifa',
+      data: MONTHLY_ASH,
+      backgroundColor:'rgba(96,165,250,0.65)',
+      borderColor:'#60a5fa', borderWidth:1, borderRadius:3,
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{ position:'top', labels:{ usePointStyle:true, padding:10, color:'#8892a4', font:{size:11} } },
+      tooltip:{ callbacks:{ label: c=>` ${c.dataset.label}: ${fmt(c.parsed.y)}` } }
+    },
+    scales:{
+      x:{ grid:{display:false}, ticks:{color:'#8892a4'} },
+      y:{ beginAtZero:true, grid:{color:'rgba(255,255,255,0.04)'}, ticks:{color:'#8892a4', callback:v=>fmt(v,true)} }
+    }
+  }
+});
+
+/* ═══════════════════════════════════════════════════
+   PRODUCT TABLE
+════════════════════════════════════════════════════ */
+let tblSortCol = 3, tblSortDir = -1;
+const TOTAL_PROD = PRODUCTS.reduce((a,b)=>a+b.rev,0);
+
+function renderTable(data) {
+  const catMap = { Fish:'fish', Chicken:'chicken', Turkey:'turkey', Beef:'beef' };
+  document.getElementById('tbl-body').innerHTML = data.map((p,i)=>`
+    <tr>
+      <td style="color:var(--muted);font-weight:600">${i+1}</td>
+      <td style="font-weight:600">${p.name}</td>
+      <td><span class="pill ${catMap[p.cat]||'other'}">${p.cat}</span></td>
+      <td style="font-weight:700;color:var(--accent)">${fmt(p.rev)}</td>
+      <td style="color:var(--muted)">${((p.rev/TOTAL_PROD)*100).toFixed(1)}%</td>
+    </tr>`).join('');
+}
+
+function sortTable(col) {
+  if(tblSortCol===col) tblSortDir*=-1; else { tblSortCol=col; tblSortDir=-1; }
+  const sorted = [...PRODUCTS].sort((a,b)=>{
+    const vals = [null, a.name.localeCompare(b.name), a.cat.localeCompare(b.cat), a.rev-b.rev, a.rev-b.rev];
+    return (vals[col]||0)*tblSortDir;
+  });
+  renderTable(sorted);
+}
+renderTable(PRODUCTS);
+
+/* ═══════════════════════════════════════════════════
+   FILTER LOGIC
+════════════════════════════════════════════════════ */
+function applyFilter() {
+  fPeriod = document.getElementById('f-period').value;
+  fCat    = document.getElementById('f-cat').value;
+
+  const idxs = getPeriodIdxs();
+  const months = idxs.map(i=>MONTHS[i]);
+
+  // Update trend chart
+  trendChart.data.labels = months;
+  trendChart.data.datasets[0].data = idxs.map(i=>MONTHLY_ALADE[i]);
+  trendChart.data.datasets[1].data = idxs.map(i=>MONTHLY_ASH[i]);
+  trendChart.update('none');
+  document.getElementById('trend-tag').textContent = months[0]+' – '+months[months.length-1];
+
+  // Update location chart
+  locChart.data.labels = months;
+  locChart.data.datasets[0].data = idxs.map(i=>MONTHLY_ALADE[i]);
+  locChart.data.datasets[1].data = idxs.map(i=>MONTHLY_ASH[i]);
+  locChart.update('none');
+
+  // Filter products
+  let prods = fCat==='all' ? PRODUCTS :
+    fCat==='Oil' ? PRODUCTS.filter(p=>p.cat==='Oil'||p.cat==='Grain') :
+    PRODUCTS.filter(p=>p.cat===fCat);
+  const top = prods.slice(0,10);
+  prodChart.data.labels = top.map(p=>p.name);
+  prodChart.data.datasets[0].data = top.map(p=>p.rev);
+  prodChart.data.datasets[0].backgroundColor = top.map(p=>catColor(p.cat)+'bb');
+  prodChart.data.datasets[0].borderColor      = top.map(p=>catColor(p.cat));
+  prodChart.update('none');
+  document.getElementById('prod-tag').textContent = fCat==='all'?'All Categories':fCat;
+
+  // KPIs by period
+  const totalRev = idxs.reduce((s,i)=>s+MONTHLY_ALADE[i]+MONTHLY_ASH[i], 0);
+  document.getElementById('kpi-ff').textContent = fmt(totalRev, true);
+  document.getElementById('kpi-rev-badge').textContent = months[0]+' – '+months[months.length-1];
+
+  renderTable(prods);
+}
+</script>
+</body>
+</html>
